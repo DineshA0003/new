@@ -1,0 +1,48 @@
+---
+- name: Configure EC2 OS with curl, git, Docker, and K3s
+  hosts: ec2
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Wait for SSH to become available
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 180
+
+    - name: Gather system facts
+      ansible.builtin.setup:
+
+  tasks:
+    - name: Install curl, git, and Docker
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - docker.io
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable and start Docker service
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add ubuntu user to docker group
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
+
+    - name: Install K3s
+      ansible.builtin.shell: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644" sh -
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Ensure K3s service is running
+      ansible.builtin.service:
+        name: k3s
+        state: started
+        enabled: true
